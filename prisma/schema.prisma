@@ -1,0 +1,374 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─── Users & Households ────────────────────────────────────────
+
+model User {
+  id             String    @id @default(uuid())
+  email          String    @unique
+  passwordHash   String
+  name           String
+  avatarUrl      String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  householdId    String?
+  household      Household?  @relation(fields: [householdId], references: [id])
+  isHouseholdOwner Boolean  @default(false)
+
+  transactions   Transaction[]
+  alerts         Alert[]
+  goals          Goal[]
+  funMoney       FunMoney?
+  funMoneyTransactions FunMoneyTransaction[]
+
+  @@index([householdId])
+}
+
+model Household {
+  id             String    @id @default(uuid())
+  name           String
+  inviteCode     String    @unique @default(uuid())
+  status         String    @default("married") // "engaged" | "married"
+  weddingDate    DateTime? // when engaged, the planned wedding date
+  mergedAt       DateTime? // when the household transitioned from engaged → married
+  createdAt      DateTime  @default(now())
+
+  members        User[]
+  accounts       LinkedAccount[]
+  transactions   Transaction[]
+  budgets        Budget[]
+  goals          Goal[]
+  alerts         Alert[]
+  agentRuns      AgentRun[]
+  subscription   Subscription?
+  moneyDates     MoneyDate[]
+  healthScores   FinancialHealthScore[]
+  achievements   Achievement[]
+  playbooks      PlaybookProgress[]
+  categoryRules  CategoryRule[]
+}
+
+// ─── Plaid / Bank Accounts ─────────────────────────────────────
+
+model LinkedAccount {
+  id              String    @id @default(uuid())
+  householdId     String
+  household       Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
+
+  plaidItemId     String
+  plaidAccessToken String
+  institutionName String
+  institutionId   String?
+
+  ownership       String    @default("ours")
+
+  accountName     String
+  accountType     String
+  accountSubtype  String?
+  mask            String?
+  currentBalance  Float     @default(0)
+  availableBalance Float?
+  currency        String    @default("USD")
+
+  isActive        Boolean   @default(true)
+  lastSynced      DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  transactions    Transaction[]
+
+  @@index([householdId])
+  @@index([plaidItemId])
+}
+
+// ─── Transactions ──────────────────────────────────────────────
+
+model Transaction {
+  id              String    @id @default(uuid())
+  householdId     String
+  household       Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
+
+  accountId       String
+  account         LinkedAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  userId          String?
+  user            User?     @relation(fields: [userId], references: [id])
+
+  plaidTransactionId String? @unique
+  amount          Float
+  merchantName    String?
+  description     String
+  category        String?
+  subcategory     String?
+  customCategory  String?
+  date            DateTime
+  pending         Boolean   @default(false)
+
+  spenderTag      String?   // "his" | "hers" | "shared"
+
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@index([householdId, date])
+  @@index([accountId])
+  @@index([category])
+}
+
+// ─── Budgets ───────────────────────────────────────────────────
+
+model Budget {
+  id              String    @id @default(uuid())
+  householdId     String
+  household       Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
+
+  category        String
+  monthlyLimit    Float
+  period          String    @default("monthly")
+  isActive        Boolean   @default(true)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@unique([householdId, category])
+}
+
+// ─── Goals (Gamified) ──────────────────────────────────────────
+
+model Goal {
+  id              String    @id @default(uuid())
+  householdId     String
+  household       Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
+
+  createdById     String
+  createdBy       User      @relation(fields: [createdById], references: [id])
+
+  name            String
+  targetAmount    Float
+  currentAmount   Float     @default(0)
+  deadline        DateTime?
+  icon            String?
+  color           String?
+  isCompleted     Boolean   @default(false)
+
+  // Gamification
+  milestoneHit25  Boolean   @default(false)
+  milestoneHit50  Boolean   @default(false)
+  milestoneHit75  Boolean   @default(false)
+  milestoneHit100 Boolean   @default(false)
+  celebratedAt    DateTime? // when 100% was reached
+
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@index([householdId])
+}
+
+// ─── Money Date (Weekly Couples Check-in) ──────────────────────
+
+model MoneyDate {
+  id              String    @id @default(uuid())
+  householdId     String
+  household       Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
+
+  weekOf          DateTime  // Monday of the week
+  status          String    @default("pending") // pending | in_progress | completed | skipped
+
+  // AI-generated talking points
+  highlights      String?   // JSON: top insights for the week
+  talkingPoints   String?   // JSON: suggested discussion items
+  decisions       String?   // JSON: what the couple decided
+
+  // Mood check
+  partner1Mood    String?   // "great" | "good" | "okay" | "stressed" | "worried"
+  partner2Mood    String?
+
+  completedAt     DateTime?
+  durationMinutes Int?
+  createdAt       DateTime  @default(now())
+
+  @@unique([householdId, weekOf])
+  @@index([householdId])
+}
+
+// ─── Fun Money (Personal Allowances) ───────────────────────────
+
+model FunMoney {
+  id              String    @id @default(uuid())
+  userId          String    @unique
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  monthlyAllowance Float   @default(0)
+  currentBalance  Float     @default(0)
+  resetDay        Int       @default(1) // day of month to reset
+
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+}
+
+model FunMoneyTransaction {
+  id              String    @id @default(uuid())
+  userId          String
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  amount          Float
+  description     String
+  category        String?   // "coffee" | "gaming" | "clothes" | etc.
+  date            DateTime  @default(now())
+
+  createdAt       DateTime  @default(now())
+
+  @@index([userId, date])
+}
+
+// ─── Financial Health Score ────────────────────────────────────
+
+model FinancialHealthScore {
+  id              String    @id @default(uuid())
+  householdId     String
+  household       Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
+
+  score           Int       // 0-100
+  month           DateTime  // first of month
+
+  // Component scores (each 0-100)
+  emergencyFundScore  Int   @default(0)
+  debtScore           Int   @default(0)
+  savingsRateScore    Int   @default(0)
+  spendingStabilityScore Int @default(0)
+  goalProgressScore   Int   @default(0)
+
+  // Raw data snapshots
+  totalAssets     Float     @default(0)
+  totalDebt       Float     @default(0)
+  monthlyIncome   Float     @default(0)
+  monthlySpending Float     @default(0)
+  savingsRate     Float     @default(0)
+
+  insight         String?   // AI-generated summary
+
+  createdAt       DateTime  @default(now())
+
+  @@unique([householdId, month])
+  @@index([householdId])
+}
+
+// ─── Achievements & Streaks ────────────────────────────────────
+
+model Achievement {
+  id              String    @id @default(uuid())
+  householdId     String
+  household       Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
+
+  type            String    // money_date_streak | goal_reached | savings_milestone | under_budget_streak | first_money_date | etc.
+  name            String
+  description     String
+  icon            String    // emoji
+  unlockedAt      DateTime  @default(now())
+
+  @@index([householdId])
+}
+
+// ─── Life Event Playbooks ──────────────────────────────────────
+
+model PlaybookProgress {
+  id              String    @id @default(uuid())
+  householdId     String
+  household       Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
+
+  playbookType    String    // newlywed | buying_home | having_baby | job_change | debt_free | retirement_planning
+  status          String    @default("active") // active | completed | paused
+  currentStep     Int       @default(0)
+  totalSteps      Int
+  completedSteps  String    @default("[]") // JSON array of completed step indices
+  startedAt       DateTime  @default(now())
+  completedAt     DateTime?
+
+  @@unique([householdId, playbookType])
+  @@index([householdId])
+}
+
+// ─── AI Agents & Alerts ────────────────────────────────────────
+
+model AgentRun {
+  id              String    @id @default(uuid())
+  householdId     String
+  household       Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
+
+  agentType       String
+  status          String    @default("pending")
+  result          String?
+  tokensUsed      Int?
+  runAt           DateTime  @default(now())
+  completedAt     DateTime?
+
+  alerts          Alert[]
+
+  @@index([householdId, agentType])
+}
+
+model Alert {
+  id              String    @id @default(uuid())
+  householdId     String
+  household       Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
+
+  userId          String?
+  user            User?     @relation(fields: [userId], references: [id])
+
+  agentRunId      String?
+  agentRun        AgentRun? @relation(fields: [agentRunId], references: [id])
+
+  type            String
+  title           String
+  message         String
+  severity        String    @default("info")
+  actionUrl       String?
+  isRead          Boolean   @default(false)
+  isDismissed     Boolean   @default(false)
+  createdAt       DateTime  @default(now())
+
+  @@index([householdId, isRead])
+  @@index([userId])
+}
+
+// ─── Category Rules (User Corrections) ───────────────────────
+
+model CategoryRule {
+  id              String    @id @default(uuid())
+  householdId     String
+  household       Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
+
+  matchField      String    // "merchantName" | "description"
+  matchValue      String    // the value to match (e.g. "COSTCO", "Uber Eats")
+  matchType       String    @default("contains") // "exact" | "contains"
+  assignCategory  String    // the category to assign
+  createdById     String
+  note            String?   // optional user note ("this is groceries not shopping")
+
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@unique([householdId, matchField, matchValue])
+  @@index([householdId])
+}
+
+// ─── Billing ───────────────────────────────────────────────────
+
+model Subscription {
+  id              String    @id @default(uuid())
+  householdId     String    @unique
+  household       Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
+
+  stripeCustomerId    String  @unique
+  stripeSubscriptionId String? @unique
+  plan            String    @default("free")
+  status          String    @default("active")
+  currentPeriodEnd DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+}
