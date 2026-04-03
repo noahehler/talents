@@ -69,14 +69,14 @@ const mockTransactionsByCategory: Record<string, MockTransaction[]> = {
 };
 
 const mockCategories = [
-  { id: 1, category: "Housing", thisMonth: 2100, average: 2150, limit: 2200, icon: "\u{1F3E0}" },
-  { id: 2, category: "Groceries", thisMonth: 680, average: 580, limit: 600, icon: "\u{1F6D2}" },
-  { id: 3, category: "Transport", thisMonth: 320, average: 390, limit: 400, icon: "\u{1F697}" },
-  { id: 4, category: "Entertainment", thisMonth: 180, average: 210, limit: 200, icon: "\u{1F3AC}" },
-  { id: 5, category: "Dining", thisMonth: 210, average: 310, limit: 300, icon: "\u{1F37D}\uFE0F" },
-  { id: 6, category: "Shopping", thisMonth: 340, average: 260, limit: 250, icon: "\u{1F6CD}\uFE0F" },
-  { id: 7, category: "Health", thisMonth: 32, average: 95, limit: 150, icon: "\u{1F48A}" },
-  { id: 8, category: "Utilities", thisMonth: 145, average: 160, limit: 200, icon: "\u26A1" },
+  { id: 1, category: "Housing", thisMonth: 2100, average: 2150, icon: "🏠" },
+  { id: 2, category: "Groceries", thisMonth: 680, average: 580, icon: "🛒" },
+  { id: 3, category: "Transport", thisMonth: 320, average: 390, icon: "🚗" },
+  { id: 4, category: "Entertainment", thisMonth: 180, average: 210, icon: "🎬" },
+  { id: 5, category: "Dining", thisMonth: 210, average: 310, icon: "🍽️" },
+  { id: 6, category: "Shopping", thisMonth: 340, average: 260, icon: "🛍️" },
+  { id: 7, category: "Health", thisMonth: 32, average: 95, icon: "💊" },
+  { id: 8, category: "Utilities", thisMonth: 145, average: 160, icon: "⚡" },
 ];
 
 const lastMonthTotal = 4350;
@@ -84,16 +84,16 @@ const lastMonthTotal = 4350;
 function getStatus(thisMonth: number, average: number) {
   const pctDiff = average > 0 ? ((thisMonth - average) / average) * 100 : 0;
   if (pctDiff <= 10)
-    return { color: "text-emerald-600", bg: "bg-emerald-50", border: "border-emerald-200", label: "On track", level: "green" };
+    return { color: "text-emerald-600", bg: "bg-emerald-50", border: "border-emerald-200", label: "On track", barColor: "from-emerald-400 to-emerald-500" };
   if (pctDiff <= 30)
-    return { color: "text-amber-600", bg: "bg-amber-50", border: "border-amber-200", label: "A bit above usual", level: "amber" };
-  return { color: "text-red-600", bg: "bg-red-50", border: "border-red-200", label: "Worth a look", level: "red" };
+    return { color: "text-amber-600", bg: "bg-amber-50", border: "border-amber-200", label: "A bit above usual", barColor: "from-amber-400 to-amber-500" };
+  return { color: "text-rose-600", bg: "bg-rose-50", border: "border-rose-200", label: "Worth a look", barColor: "from-rose-400 to-rose-500" };
 }
 
 function getCategoryMessage(category: string, pctDiff: number) {
-  if (pctDiff <= 10) return `${category} is right in line with your usual \u2014 nice and steady.`;
-  if (pctDiff <= 30) return `${category} is a bit above your usual \u2014 intentional?`;
-  return `${category} is noticeably higher than your average. Might be worth a quick chat about it.`;
+  if (pctDiff <= 10) return `Right in line with your usual — nice and steady.`;
+  if (pctDiff <= 30) return `A bit above your usual. Was this intentional?`;
+  return `Noticeably higher than average. Might be worth a quick chat.`;
 }
 
 function formatDate(dateStr: string) {
@@ -102,9 +102,9 @@ function formatDate(dateStr: string) {
 
 function SpenderBadge({ tag }: { tag: string }) {
   const config: Record<string, { label: string; cls: string }> = {
-    his: { label: "His", cls: "bg-blue-100 text-blue-700" },
-    hers: { label: "Hers", cls: "bg-pink-100 text-pink-700" },
-    shared: { label: "Shared", cls: "bg-purple-100 text-purple-700" },
+    his: { label: "His", cls: "bg-blue-50 text-blue-600" },
+    hers: { label: "Hers", cls: "bg-pink-50 text-pink-600" },
+    shared: { label: "Shared", cls: "bg-purple-50 text-purple-600" },
   };
   const c = config[tag] || config.shared;
   return (
@@ -115,8 +115,6 @@ function SpenderBadge({ tag }: { tag: string }) {
 }
 
 export default function BudgetsPage() {
-  const [showLimits, setShowLimits] = useState(false);
-  const [showForm, setShowForm] = useState(false);
   const [expandedCategory, setExpandedCategory] = useState<string | null>(null);
   const [transactions, setTransactions] = useState(mockTransactionsByCategory);
   const [recategorizing, setRecategorizing] = useState<string | null>(null);
@@ -129,17 +127,16 @@ export default function BudgetsPage() {
   const monthChangeAbs = Math.abs(monthChange).toFixed(1);
 
   const overallPctDiff = totalAverage > 0 ? ((totalThisMonth - totalAverage) / totalAverage) * 100 : 0;
-  let overallVibe: { emoji: string; label: string; color: string };
+  let overallStatus: { emoji: string; label: string; color: string; message: string };
   if (overallPctDiff <= 10) {
-    overallVibe = { emoji: "\u{1F7E2}", label: "On track", color: "text-emerald-600" };
+    overallStatus = { emoji: "🟢", label: "On track", color: "text-emerald-600", message: "Your spending patterns look healthy this month. Keep it up!" };
   } else if (overallPctDiff <= 30) {
-    overallVibe = { emoji: "\u{1F7E1}", label: "A bit high", color: "text-amber-600" };
+    overallStatus = { emoji: "🟡", label: "Slightly above", color: "text-amber-600", message: "A bit above your usual, but nothing alarming. Just keep an eye out." };
   } else {
-    overallVibe = { emoji: "\u{1F534}", label: "Heads up", color: "text-red-600" };
+    overallStatus = { emoji: "🔴", label: "Heads up", color: "text-rose-600", message: "Spending is notably higher than usual. A Money Date might help you talk it through." };
   }
 
   function handleRecategorize(txId: string, oldCategory: string, newCategory: string) {
-    // Move transaction from old category to new category
     const oldTxs = transactions[oldCategory] || [];
     const tx = oldTxs.find((t) => t.id === txId);
     if (!tx) return;
@@ -152,83 +149,75 @@ export default function BudgetsPage() {
     setTransactions(newTxs);
     setRecategorizing(null);
     setRuleCreated(txId);
-
-    // In production: PATCH /api/transactions with createRule: true
-    // fetch("/api/transactions", { method: "PATCH", body: JSON.stringify({ transactionId: txId, category: newCategory, createRule: true }) });
-
     setTimeout(() => setRuleCreated(null), 3000);
   }
 
   return (
-    <div className="space-y-6">
+    <div className="mx-auto max-w-4xl space-y-6">
+      {/* Header */}
       <div>
-        <h1 className="text-2xl font-bold">Are We On Track?</h1>
-        <p className="text-sm text-[var(--text-muted)]">
-          See how your spending compares to your usual patterns this month. Click any category to see transactions.
+        <h1 className="text-2xl font-bold tracking-tight">Spending Insights</h1>
+        <p className="mt-1 text-sm text-[var(--text-muted)]">
+          How your spending compares to your usual patterns. Click any category to see details.
         </p>
       </div>
 
-      {/* How You're Doing This Month */}
-      <div className="rounded-2xl border border-[var(--border)] bg-white p-6">
-        <h2 className="mb-4 text-base font-semibold text-[var(--text-muted)]">
-          How You&apos;re Doing This Month
-        </h2>
-        <div className="grid gap-4 sm:grid-cols-3">
-          <div>
-            <p className="text-xs font-medium tracking-wide text-[var(--text-muted)] uppercase">
-              Total Spent
-            </p>
-            <p className="mt-1 text-2xl font-extrabold">
-              ${totalThisMonth.toLocaleString()}
-            </p>
-            <div className="mt-1 flex items-center gap-1 text-xs">
-              <span className={monthChange <= 0 ? "text-emerald-600" : "text-amber-600"}>
-                {monthChange <= 0 ? "\u2193" : "\u2191"} {monthChangeAbs}%
-              </span>
-              <span className="text-[var(--text-muted)]">vs last month</span>
+      {/* Overview Card */}
+      <div className="overflow-hidden rounded-2xl bg-white shadow-sm">
+        <div className="p-6">
+          <div className="grid gap-6 sm:grid-cols-3">
+            <div>
+              <p className="text-[11px] font-medium uppercase tracking-wider text-[var(--text-muted)]">
+                Total Spent
+              </p>
+              <p className="mt-1.5 text-3xl font-bold">${totalThisMonth.toLocaleString()}</p>
+              <div className="mt-1.5 flex items-center gap-1.5 text-xs">
+                <span className={monthChange <= 0 ? "text-emerald-600 font-medium" : "text-amber-600 font-medium"}>
+                  {monthChange <= 0 ? "↓" : "↑"} {monthChangeAbs}%
+                </span>
+                <span className="text-[var(--text-muted)]">vs last month</span>
+              </div>
             </div>
-          </div>
-          <div>
-            <p className="text-xs font-medium tracking-wide text-[var(--text-muted)] uppercase">
-              Your Average
-            </p>
-            <p className="mt-1 text-2xl font-extrabold">
-              ${totalAverage.toLocaleString()}
-            </p>
-            <p className="mt-1 text-xs text-[var(--text-muted)]">3-month average</p>
-          </div>
-          <div>
-            <p className="text-xs font-medium tracking-wide text-[var(--text-muted)] uppercase">
-              Status
-            </p>
-            <p className={`mt-1 text-2xl font-extrabold ${overallVibe.color}`}>
-              {overallVibe.emoji} {overallVibe.label}
-            </p>
-            <p className="mt-1 text-xs text-[var(--text-muted)]">
-              Based on your usual patterns
-            </p>
+            <div>
+              <p className="text-[11px] font-medium uppercase tracking-wider text-[var(--text-muted)]">
+                Your Average
+              </p>
+              <p className="mt-1.5 text-3xl font-bold">${totalAverage.toLocaleString()}</p>
+              <p className="mt-1.5 text-xs text-[var(--text-muted)]">3-month average</p>
+            </div>
+            <div>
+              <p className="text-[11px] font-medium uppercase tracking-wider text-[var(--text-muted)]">
+                Overall
+              </p>
+              <p className={`mt-1.5 text-2xl font-bold ${overallStatus.color}`}>
+                {overallStatus.emoji} {overallStatus.label}
+              </p>
+              <p className="mt-1.5 text-xs text-[var(--text-muted)]">{overallStatus.message}</p>
+            </div>
           </div>
         </div>
       </div>
 
-      {/* AI Insight Card */}
-      <div className="rounded-2xl border border-indigo-200 bg-gradient-to-r from-indigo-50 to-purple-50 p-5">
-        <div className="flex items-start gap-3">
-          <span className="mt-0.5 text-xl">{"\u{1F9E0}"}</span>
-          <div>
-            <p className="text-sm font-semibold text-indigo-900">AI Insight</p>
-            <p className="mt-1 text-sm leading-relaxed text-indigo-800">
-              Looking good this month! Your grocery spending is up a bit but dining is
-              down — looks like you&apos;re cooking more at home together. Nice trade-off! {"\u{1F64C}"}
-            </p>
-          </div>
+      {/* AI Insight */}
+      <div className="flex items-start gap-3 rounded-2xl border border-indigo-100 bg-gradient-to-r from-indigo-50/80 to-purple-50/80 p-5">
+        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-purple-600">
+          <svg className="h-4 w-4 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+            <path strokeLinecap="round" strokeLinejoin="round" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
+          </svg>
+        </div>
+        <div>
+          <p className="text-sm font-semibold text-indigo-900">AI Insight</p>
+          <p className="mt-1 text-sm leading-relaxed text-indigo-800/80">
+            Looking good this month! Your grocery spending is up a bit but dining is
+            down — looks like you&apos;re cooking more at home together. Nice trade-off!
+          </p>
         </div>
       </div>
 
       {/* Rule created toast */}
       {ruleCreated && (
-        <div className="animate-in slide-in-from-top rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
-          {"\u2705"} Category updated and rule saved — the AI will remember this next time.
+        <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-5 py-3 text-sm text-emerald-800">
+          ✓ Category updated and rule saved — the AI will remember this next time.
         </div>
       )}
 
@@ -244,60 +233,46 @@ export default function BudgetsPage() {
           return (
             <div
               key={b.id}
-              className={`rounded-2xl border bg-white transition ${status.border} ${
-                isExpanded ? "shadow-md" : "hover:shadow-sm"
+              className={`overflow-hidden rounded-2xl bg-white shadow-sm transition ${
+                isExpanded ? "shadow-md ring-1 ring-indigo-100" : ""
               }`}
             >
-              {/* Card header — clickable */}
+              {/* Card header */}
               <button
                 onClick={() => setExpandedCategory(isExpanded ? null : b.category)}
-                className="flex w-full items-center justify-between p-5 text-left"
+                className="flex w-full items-center justify-between p-5 text-left hover:bg-gray-50/50"
               >
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-3.5">
                   <span className="text-xl">{b.icon}</span>
                   <div>
-                    <h3 className="text-sm font-semibold">{b.category}</h3>
-                    <p className="text-xs text-[var(--text-muted)]">
-                      ${b.thisMonth.toLocaleString()} this month {"\u00B7"}{" "}
-                      ${b.average.toLocaleString()} avg
-                    </p>
+                    <h3 className="text-sm font-semibold text-[var(--text)]">{b.category}</h3>
+                    <p className="mt-0.5 text-xs text-[var(--text-muted)]">{message}</p>
                   </div>
                 </div>
                 <div className="flex items-center gap-3">
-                  <span
-                    className={`rounded-full px-2.5 py-1 text-xs font-semibold ${status.bg} ${status.color}`}
-                  >
-                    {pctDiff > 0 ? "+" : ""}
-                    {pctDiff.toFixed(0)}%
+                  <div className="text-right">
+                    <p className="text-sm font-bold text-[var(--text)]">${b.thisMonth.toLocaleString()}</p>
+                    <p className="text-[11px] text-[var(--text-muted)]">${b.average.toLocaleString()} avg</p>
+                  </div>
+                  <span className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${status.bg} ${status.color}`}>
+                    {pctDiff > 0 ? "+" : ""}{pctDiff.toFixed(0)}%
                   </span>
                   <svg
-                    className={`h-4 w-4 text-gray-400 transition-transform ${isExpanded ? "rotate-180" : ""}`}
-                    fill="none"
-                    viewBox="0 0 24 24"
-                    stroke="currentColor"
-                    strokeWidth={2}
+                    className={`h-4 w-4 text-gray-300 transition-transform ${isExpanded ? "rotate-180" : ""}`}
+                    fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}
                   >
                     <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
                   </svg>
                 </div>
               </button>
 
-              {/* Status message */}
-              <div className="px-5 -mt-2 pb-3">
-                <p className="text-xs leading-relaxed text-[var(--text-muted)]">
-                  {message}
-                </p>
-                <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-gray-100">
+              {/* Progress bar */}
+              <div className="px-5 pb-4 -mt-1">
+                <div className="h-1.5 w-full overflow-hidden rounded-full bg-gray-100">
                   <div
-                    className={`h-full rounded-full transition-all ${
-                      status.level === "green"
-                        ? "bg-emerald-400"
-                        : status.level === "amber"
-                          ? "bg-amber-400"
-                          : "bg-red-400"
-                    }`}
+                    className={`h-full rounded-full bg-gradient-to-r ${status.barColor}`}
                     style={{
-                      width: `${Math.min((b.thisMonth / Math.max(b.average * 1.5, b.thisMonth)) * 100, 100)}%`,
+                      width: `${Math.min((b.thisMonth / Math.max(b.average * 1.4, b.thisMonth)) * 100, 100)}%`,
                     }}
                   />
                 </div>
@@ -305,77 +280,67 @@ export default function BudgetsPage() {
 
               {/* Expanded transaction list */}
               {isExpanded && (
-                <div className="border-t border-gray-100 px-5 py-4">
+                <div className="border-t border-gray-50 px-5 py-4">
                   <div className="mb-3 flex items-center justify-between">
-                    <h4 className="text-xs font-semibold uppercase tracking-wide text-gray-400">
+                    <h4 className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
                       {categoryTxs.length} transaction{categoryTxs.length !== 1 ? "s" : ""} this month
                     </h4>
-                    <p className="text-xs text-gray-400">
-                      Click a category badge to recategorize
-                    </p>
                   </div>
 
                   {categoryTxs.length === 0 ? (
-                    <p className="py-4 text-center text-sm text-gray-400">
-                      No transactions in this category this month.
+                    <p className="py-6 text-center text-sm text-gray-400">
+                      No transactions in this category.
                     </p>
                   ) : (
-                    <div className="space-y-2">
+                    <div className="space-y-1">
                       {categoryTxs.map((tx) => (
                         <div
                           key={tx.id}
-                          className="group flex items-center justify-between rounded-xl bg-gray-50 px-4 py-3 transition hover:bg-gray-100"
+                          className="group flex items-center justify-between rounded-xl px-4 py-3 hover:bg-gray-50"
                         >
                           <div className="flex items-center gap-3 min-w-0">
                             <div className="min-w-0">
                               <div className="flex items-center gap-2">
-                                <p className="text-sm font-medium text-gray-800 truncate">
+                                <p className="text-sm font-medium text-[var(--text)] truncate">
                                   {tx.merchantName}
                                 </p>
                                 <SpenderBadge tag={tx.spenderTag} />
                               </div>
-                              <p className="text-xs text-gray-400 truncate">
-                                {tx.description} {"\u00B7"} {formatDate(tx.date)}
+                              <p className="text-xs text-[var(--text-muted)] truncate">
+                                {tx.description} · {formatDate(tx.date)}
                               </p>
                             </div>
                           </div>
 
                           <div className="flex items-center gap-3 shrink-0">
-                            <span className="text-sm font-semibold text-gray-800">
+                            <span className="text-sm font-semibold text-[var(--text)]">
                               -${tx.amount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                             </span>
 
-                            {/* Recategorize button / dropdown */}
                             {recategorizing === tx.id ? (
-                              <div className="relative">
-                                <select
-                                  autoFocus
-                                  className="rounded-lg border border-indigo-300 bg-white px-2 py-1 text-xs text-gray-700 shadow-lg outline-none focus:ring-2 focus:ring-indigo-200"
-                                  defaultValue=""
-                                  onChange={(e) => {
-                                    if (e.target.value) {
-                                      handleRecategorize(tx.id, b.category, e.target.value);
-                                    }
-                                  }}
-                                  onBlur={() => setRecategorizing(null)}
-                                >
-                                  <option value="" disabled>
-                                    Move to...
-                                  </option>
-                                  {CATEGORIES.filter((c) => c !== b.category).map((c) => (
-                                    <option key={c} value={c}>
-                                      {c}
-                                    </option>
-                                  ))}
-                                </select>
-                              </div>
+                              <select
+                                autoFocus
+                                className="rounded-xl border border-indigo-200 bg-white px-2 py-1 text-xs text-[var(--text)] shadow-lg outline-none focus:ring-2 focus:ring-indigo-200"
+                                defaultValue=""
+                                onChange={(e) => {
+                                  if (e.target.value) {
+                                    handleRecategorize(tx.id, b.category, e.target.value);
+                                  }
+                                }}
+                                onBlur={() => setRecategorizing(null)}
+                              >
+                                <option value="" disabled>Move to...</option>
+                                {CATEGORIES.filter((c) => c !== b.category).map((c) => (
+                                  <option key={c} value={c}>{c}</option>
+                                ))}
+                              </select>
                             ) : (
                               <button
                                 onClick={() => setRecategorizing(tx.id)}
-                                className="rounded-lg border border-transparent px-2 py-1 text-xs font-medium text-gray-400 opacity-0 transition group-hover:border-gray-200 group-hover:text-gray-600 group-hover:opacity-100"
-                                title="Recategorize this transaction"
+                                className="rounded-lg border border-transparent px-2 py-1 text-xs font-medium text-gray-300 opacity-0 transition group-hover:border-gray-200 group-hover:text-[var(--text-muted)] group-hover:opacity-100"
+                                title="Recategorize"
                               >
-                                {b.icon} {b.category} {"\u270E"}
+                                Move
                               </button>
                             )}
                           </div>
@@ -388,105 +353,6 @@ export default function BudgetsPage() {
             </div>
           );
         })}
-      </div>
-
-      {/* Collapsible Set Limits Section */}
-      <div className="rounded-2xl border border-[var(--border)] bg-white">
-        <button
-          onClick={() => setShowLimits(!showLimits)}
-          className="flex w-full items-center justify-between p-5 text-left"
-        >
-          <div>
-            <h3 className="text-sm font-semibold">Set Limits (Optional)</h3>
-            <p className="text-xs text-[var(--text-muted)]">
-              Want more structure? Set optional spending limits for any category.
-            </p>
-          </div>
-          <svg
-            className={`h-5 w-5 shrink-0 text-[var(--text-muted)] transition-transform ${
-              showLimits ? "rotate-180" : ""
-            }`}
-            fill="none"
-            viewBox="0 0 24 24"
-            stroke="currentColor"
-            strokeWidth={2}
-          >
-            <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
-          </svg>
-        </button>
-
-        {showLimits && (
-          <div className="border-t border-[var(--border)] p-5">
-            <div className="mb-4 space-y-3">
-              {mockCategories.map((b) => {
-                const pct = b.limit > 0 ? Math.round((b.thisMonth / b.limit) * 100) : 0;
-                const over = b.thisMonth > b.limit;
-                return (
-                  <div key={b.id} className="flex items-center justify-between text-sm">
-                    <div className="flex items-center gap-2">
-                      <span>{b.icon}</span>
-                      <span className="font-medium">{b.category}</span>
-                    </div>
-                    <div className="flex items-center gap-3">
-                      <span className="text-xs text-[var(--text-muted)]">
-                        ${b.thisMonth} / ${b.limit}
-                      </span>
-                      <span
-                        className={`text-xs font-bold ${
-                          over ? "text-red-500" : pct > 80 ? "text-amber-500" : "text-emerald-500"
-                        }`}
-                      >
-                        {pct}%
-                      </span>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-
-            <button
-              onClick={() => setShowForm(!showForm)}
-              className="w-full rounded-lg border border-dashed border-[var(--border)] py-2 text-xs font-medium text-[var(--text-muted)] transition hover:border-indigo-300 hover:text-[var(--primary)]"
-            >
-              {showForm ? "Cancel" : "+ Add or Edit a Limit"}
-            </button>
-
-            {showForm && (
-              <div className="mt-4 rounded-xl border border-indigo-200 bg-indigo-50/50 p-4">
-                <form className="grid gap-4 sm:grid-cols-3">
-                  <div>
-                    <label className="mb-1.5 block text-xs font-medium text-[var(--text-muted)]">
-                      Category
-                    </label>
-                    <input
-                      type="text"
-                      placeholder="e.g. Subscriptions"
-                      className="w-full rounded-lg border border-[var(--border)] bg-white px-3 py-2 text-sm outline-none focus:border-[var(--primary)] focus:ring-2 focus:ring-indigo-500/20"
-                    />
-                  </div>
-                  <div>
-                    <label className="mb-1.5 block text-xs font-medium text-[var(--text-muted)]">
-                      Monthly Limit
-                    </label>
-                    <input
-                      type="number"
-                      placeholder="$500"
-                      className="w-full rounded-lg border border-[var(--border)] bg-white px-3 py-2 text-sm outline-none focus:border-[var(--primary)] focus:ring-2 focus:ring-indigo-500/20"
-                    />
-                  </div>
-                  <div className="flex items-end">
-                    <button
-                      type="submit"
-                      className="w-full rounded-lg bg-[var(--primary)] py-2 text-sm font-semibold text-white transition hover:bg-[var(--primary-hover)]"
-                    >
-                      Save Limit
-                    </button>
-                  </div>
-                </form>
-              </div>
-            )}
-          </div>
-        )}
       </div>
     </div>
   );
